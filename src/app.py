@@ -16,6 +16,7 @@ from flask import (
 )
 
 warehouse = Blueprint("warehouse", __name__)
+MAX_STORAGE_NAME_LENGTH = 50
 
 
 def get_database():
@@ -83,12 +84,26 @@ def process_quantity(storage_id, operation):
     return redirect(url_for("warehouse.index"))
 
 
-def storage_form_data():
+def storage_name():
     name = request.form.get("name", "").strip()
     if not name:
         flash("Enter a name for the storage.", "error")
         return None
 
+    if len(name) > MAX_STORAGE_NAME_LENGTH:
+        flash(
+            "Storage names must be "
+            f"{MAX_STORAGE_NAME_LENGTH} characters or fewer.",
+            "error",
+        )
+        return None
+    return name
+
+
+def storage_form_data():
+    name = storage_name()
+    if not name:
+        return None
     try:
         capacity = int(request.form.get("capacity", ""))
     except ValueError:

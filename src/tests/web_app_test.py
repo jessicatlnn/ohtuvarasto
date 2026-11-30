@@ -48,11 +48,18 @@ class TestWarehouseWebApp(unittest.TestCase):
     def test_invalid_storage_is_not_created(self):
         response = self.create_storage("   ", "5")
         self.assertIn(b"Enter a name", response.data)
+        response = self.create_storage("x" * 51, "5")
+        self.assertIn(b"50 characters or fewer", response.data)
         response = self.create_storage("Bad capacity", "not a number")
         self.assertIn(b"positive integer", response.data)
         response = self.create_storage("Zero capacity", "0")
         self.assertIn(b"positive integer", response.data)
         self.assertEqual(self.storages(), [])
+
+    def test_storage_name_at_limit_is_accepted(self):
+        response = self.create_storage("x" * 50, "5")
+        self.assertIn(b"Storage created", response.data)
+        self.assertEqual(self.storages()[0][1], "x" * 50)
 
     def test_add_and_take_items_enforce_quantity_capacity_and_balance(self):
         self.create_storage()

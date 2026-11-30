@@ -24,7 +24,8 @@
         <h2>Create a storage</h2>
         <form action="{{ url_for('warehouse.create_storage') }}" method="post">
           <label for="name">Name</label>
-          <input id="name" name="name" required>
+          <input id="name" name="name" maxlength="50" required>
+          <span class="hint">Up to 50 characters</span>
           <label for="capacity">Capacity</label>
           <input id="capacity" name="capacity" type="number" min="1" step="1" required>
           <button type="submit">Create storage</button>
