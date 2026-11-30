@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Warehouse</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main>
+      <h1>Warehouse</h1>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <ul class="messages">
+            {% for category, message in messages %}
+              <li class="{{ category }}">{{ message }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
+
+      <section>
+        <h2>Create a storage</h2>
+        <form action="{{ url_for('warehouse.create_storage') }}" method="post">
+          <label for="name">Name</label>
+          <input id="name" name="name" required>
+          <label for="capacity">Capacity</label>
+          <input id="capacity" name="capacity" type="number" min="1" step="1" required>
+          <button type="submit">Create storage</button>
+        </form>
+      </section>
+
+      <section>
+        <h2>Storages</h2>
+        {% if storages %}
+          <ul class="storages">
+            {% for storage in storages %}
+              <li>
+                <h3>{{ storage.name }}</h3>
+                <p>Capacity: {{ storage.capacity }} | Balance: {{ storage.balance }}</p>
+                <form action="{{ url_for('warehouse.add_items', storage_id=storage.id) }}" method="post">
+                  <label for="add-{{ storage.id }}">Quantity to add</label>
+                  <input id="add-{{ storage.id }}" name="quantity" type="number" min="1" step="1" required>
+                  <button type="submit">Add items</button>
+                </form>
+                <form action="{{ url_for('warehouse.take_items', storage_id=storage.id) }}" method="post">
+                  <label for="take-{{ storage.id }}">Quantity to take</label>
+                  <input id="take-{{ storage.id }}" name="quantity" type="number" min="1" step="1" required>
+                  <button type="submit">Take items</button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>No storages yet.</p>
+        {% endif %}
+      </section>
+    </main>
+  </body>
+</html>
