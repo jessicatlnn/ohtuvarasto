@@ -1,3 +1,4 @@
+import shutil
 import sqlite3
 import tempfile
 import unittest
@@ -8,14 +9,12 @@ from app import create_app
 
 class TestWarehouseWebApp(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory()
-        self.database_path = Path(self.directory.name) / "warehouse.sqlite3"
+        self.directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.directory)
+        self.database_path = Path(self.directory) / "warehouse.sqlite3"
         self.app = create_app(self.database_path)
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
-
-    def tearDown(self):
-        self.directory.cleanup()
 
     def storages(self):
         with sqlite3.connect(self.database_path) as connection:
@@ -29,6 +28,16 @@ class TestWarehouseWebApp(unittest.TestCase):
             data={"name": name, "capacity": capacity},
             follow_redirects=True,
         )
+
+    def assert_balance_update(self, storage_id, operation, quantity, message,
+                              balance):
+        response = self.client.post(
+            f"/storages/{storage_id}/{operation}",
+            data={"quantity": quantity},
+            follow_redirects=True,
+        )
+        self.assertIn(message, response.data)
+        self.assertEqual(self.storages()[0][3], balance)
 
     def test_create_storage_and_list_in_creation_order(self):
         self.create_storage()
@@ -64,34 +73,17 @@ class TestWarehouseWebApp(unittest.TestCase):
     def test_add_and_take_items_enforce_quantity_capacity_and_balance(self):
         self.create_storage()
         storage_id = self.storages()[0][0]
-
-        response = self.client.post(
-            f"/storages/{storage_id}/add", data={"quantity": "3"},
-            follow_redirects=True,
+        updates = (
+            ("add", "3", b"Items added", 3),
+            ("add", "3", b"not enough capacity", 3),
+            ("take", "2", b"Items taken", 1),
+            ("take", "2", b"not enough items", 1),
         )
-        self.assertIn(b"Items added", response.data)
-        self.assertEqual(self.storages()[0][3], 3)
-
-        response = self.client.post(
-            f"/storages/{storage_id}/add", data={"quantity": "3"},
-            follow_redirects=True,
-        )
-        self.assertIn(b"not enough capacity", response.data)
-        self.assertEqual(self.storages()[0][3], 3)
-
-        response = self.client.post(
-            f"/storages/{storage_id}/take", data={"quantity": "2"},
-            follow_redirects=True,
-        )
-        self.assertIn(b"Items taken", response.data)
-        self.assertEqual(self.storages()[0][3], 1)
-
-        response = self.client.post(
-            f"/storages/{storage_id}/take", data={"quantity": "2"},
-            follow_redirects=True,
-        )
-        self.assertIn(b"not enough items", response.data)
-        self.assertEqual(self.storages()[0][3], 1)
+        for operation, quantity, message, balance in updates:
+            with self.subTest(operation=operation, quantity=quantity):
+                self.assert_balance_update(
+                    storage_id, operation, quantity, message, balance
+                )
 
     def test_invalid_item_quantities_do_not_change_balance(self):
         self.create_storage()
